@@ -1,0 +1,52 @@
+---
+- name: Install prerequisites
+  apt:
+    name:
+      - unzip
+      - curl
+    state: present
+    update_cache: yes
+
+- name: Download Nomad
+  get_url:
+    url: "https://releases.hashicorp.com/nomad/{{ nomad_version }}/nomad_{{ nomad_version }}_linux_amd64.zip"
+    dest: "/tmp/nomad.zip"
+    mode: "0644"
+
+- name: Unpack Nomad
+  unarchive:
+    src: "/tmp/nomad.zip"
+    dest: "/usr/local/bin"
+    remote_src: yes
+    mode: "0755"
+
+- name: Verify Nomad
+  command: nomad version
+  register: nomad_version_out
+  changed_when: false
+
+- debug:
+    msg: "Nomad installed: {{ nomad_version_out.stdout }}"
+
+- name: Create Nomad config dir
+  file:
+    path: /etc/nomad.d
+    state: directory
+
+- name: Add Nomad config for Kata runtime
+  copy:
+    dest: /etc/nomad.d/client.hcl
+    content: |
+      client {
+        enabled = true
+        options = {
+          "driver.raw_exec.enable" = "1"
+          "driver.containerd.runtime" = "kata"
+        }
+      }
+
+- name: Enable and start Nomad
+  systemd:
+    name: nomad
+    state: started
+    enabled: yes

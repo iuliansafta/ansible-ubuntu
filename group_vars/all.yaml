@@ -1,0 +1,5 @@
+ch_version: "v47.0"
+ch_dir: "/usr/local/bin"
+
+nomad_version: "1.10.4"
+kata_version: "3.20.0"

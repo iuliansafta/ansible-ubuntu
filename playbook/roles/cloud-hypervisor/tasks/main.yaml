@@ -1,0 +1,20 @@
+---
+- name: Install required packages
+  apt:
+    name: wget
+    state: present
+    update_cache: yes
+
+- name: Download Cloud Hypervisor
+  get_url:
+    url: "https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/{{ ch_version }}/cloud-hypervisor"
+    dest: "{{ ch_dir }}/cloud-hypervisor"
+    mode: "0755"
+
+- name: Verify cloud-hypervisor installation
+  command: "{{ ch_dir }}/cloud-hypervisor --version"
+  register: ch_version_out
+  changed_when: false
+
+- debug:
+    msg: "Installed Cloud Hypervisor version: {{ ch_version_out.stdout }}"
