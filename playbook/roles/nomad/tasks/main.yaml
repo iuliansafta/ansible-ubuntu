@@ -1,5 +1,6 @@
 ---
 - name: Install prerequisites
+  tags: nomad
   apt:
     name:
       - unzip
@@ -8,44 +9,90 @@
     update_cache: yes
 
 - name: Download Nomad
+  tags: nomad
   get_url:
     url: "https://releases.hashicorp.com/nomad/{{ nomad_version }}/nomad_{{ nomad_version }}_linux_amd64.zip"
     dest: "/tmp/nomad.zip"
     mode: "0644"
 
 - name: Unpack Nomad
+  tags: nomad
   unarchive:
     src: "/tmp/nomad.zip"
     dest: "/usr/local/bin"
     remote_src: yes
     mode: "0755"
 
+- name: Download Nomad containerd driver plugin
+  tags: nomad
+  get_url:
+    url: "https://github.com/Roblox/nomad-driver-containerd/releases/download/v0.9.4/containerd-driver"
+    dest: "/usr/local/bin/containerd-driver"
+    mode: "0755"
+
 - name: Verify Nomad
+  tags: nomad
   command: nomad version
   register: nomad_version_out
   changed_when: false
 
 - debug:
+    tags: nomad
     msg: "Nomad installed: {{ nomad_version_out.stdout }}"
 
 - name: Create Nomad config dir
+  tags: nomad
   file:
     path: /etc/nomad.d
     state: directory
 
-- name: Add Nomad config for Kata runtime
+- name: Remove old Nomad config files
+  tags: nomad
+  file:
+    path: /etc/nomad.d/client.hcl
+    state: absent
+
+- name: Create Nomad data directory
+  tags: nomad
+  file:
+    path: /opt/nomad/data
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Add Nomad complete configuration
+  tags: nomad
   copy:
-    dest: /etc/nomad.d/client.hcl
+    dest: /etc/nomad.d/nomad.hcl
     content: |
+      datacenter = "dc1"
+      data_dir = "/opt/nomad/data"
+      log_level = "INFO"
+      plugin_dir = "/usr/local/bin"
+
+      server {
+        enabled = true
+        bootstrap_expect = 1
+      }
+
       client {
         enabled = true
         options = {
           "driver.raw_exec.enable" = "1"
-          "driver.containerd.runtime" = "kata"
+        }
+      }
+
+      plugin "containerd-driver" {
+        config {
+          enabled = true
+          containerd_runtime = "io.containerd.kata.v2"
+          stats_interval = "5s"
         }
       }
 
 - name: Create Nomad systemd service file
+  tags: nomad
   copy:
     dest: /etc/systemd/system/nomad.service
     content: |
@@ -69,11 +116,13 @@
       WantedBy=multi-user.target
 
 - name: Reload systemd daemon
+  tags: nomad
   systemd:
     daemon_reload: yes
 
 - name: Enable and start Nomad
+  tags: nomad
   systemd:
     name: nomad
-    state: started
+    state: restarted
     enabled: yes
