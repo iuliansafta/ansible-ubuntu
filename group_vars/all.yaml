@@ -3,3 +3,4 @@ ch_dir: "/usr/local/bin"
 
 nomad_version: "1.10.4"
 kata_version: "3.20.0"
+consul_version: "1.19.2"

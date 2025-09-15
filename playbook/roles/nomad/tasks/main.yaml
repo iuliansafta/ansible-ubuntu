@@ -36,10 +36,6 @@
   register: nomad_version_out
   changed_when: false
 
-- debug:
-    tags: nomad
-    msg: "Nomad installed: {{ nomad_version_out.stdout }}"
-
 - name: Create Nomad config dir
   tags: nomad
   file:
@@ -71,6 +67,16 @@
       log_level = "INFO"
       plugin_dir = "/usr/local/bin"
 
+      # Consul integration
+      consul {
+        address = "localhost:8500"
+        server_service_name = "nomad"
+        client_service_name = "nomad-client"
+        auto_advertise = true
+        server_auto_join = true
+        client_auto_join = true
+      }
+
       server {
         enabled = true
         bootstrap_expect = 1
@@ -99,8 +105,8 @@
       [Unit]
       Description=Nomad
       Documentation=https://nomadproject.io/docs/
-      Requires=network-online.target
-      After=network-online.target
+      Requires=network-online.target consul.service
+      After=network-online.target consul.service
 
       [Service]
       Type=simple

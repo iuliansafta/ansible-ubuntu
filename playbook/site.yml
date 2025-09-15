@@ -1,9 +1,11 @@
 ---
-- name: Setup Nomad + Kata + Cloud Hypervisor stack
+- name: Setup Nomad + Kata + Cloud Hypervisor + Consul service mesh stack
   hosts: euparis01
   become: true
   roles:
     - role: cloud-hypervisor
     - role: containerd
     - role: kata
+    - role: consul
     - role: nomad
+    - role: traefik

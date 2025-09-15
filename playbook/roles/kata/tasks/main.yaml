@@ -1,5 +1,6 @@
 ---
 - name: Ensure deps for Kata runtime
+  tags: kata
   apt:
     name:
       - curl
@@ -8,6 +9,7 @@
     update_cache: yes
 
 - name: Download Kata Containers static build
+  tags: kata
   get_url:
     url: "https://github.com/kata-containers/kata-containers/releases/download/{{ kata_version }}/kata-static-{{ kata_version }}-amd64.tar.xz"
     dest: "/tmp/kata-static-{{ kata_version }}.tar.xz"
@@ -15,43 +17,76 @@
   register: kata_download
 
 - name: Create Kata installation dir
+  tags: kata
   file:
     path: /opt/kata
     state: directory
     mode: "0755"
 
 - name: Extract Kata Containers
+  tags: kata
   unarchive:
     src: "/tmp/kata-static-{{ kata_version }}.tar.xz"
-    dest: /opt/kata
+    dest: /
     remote_src: yes
-    extra_opts: [--strip-components=1]
   when: kata_download.changed
 
-- name: Symlink containerd-shim-kata-v2
+- name: Create Kata configuration directory
+  tags: kata
   file:
-    src: /opt/kata/opt/kata/bin/containerd-shim-kata-v2
+    path: /etc/kata-containers
+    state: directory
+    mode: "0755"
+
+- name: Generate Kata configuration
+  tags: kata
+  shell: /opt/kata/bin/kata-runtime --show-default-config-file > /etc/kata-containers/configuration.toml
+  args:
+    creates: /etc/kata-containers/configuration.toml
+
+- name: Symlink containerd-shim-kata-v2
+  tags: kata
+  file:
+    src: /opt/kata/bin/containerd-shim-kata-v2
     dest: /usr/bin/containerd-shim-kata-v2
     state: link
     force: yes
 
+- name: Symlink kata-runtime
+  tags: kata
+  file:
+    src: /opt/kata/bin/kata-runtime
+    dest: /usr/bin/kata-runtime
+    state: link
+    force: yes
+
 - name: Verify Kata shim
+  tags: kata
   command: /usr/bin/containerd-shim-kata-v2 --version
   register: kata_version_out
   changed_when: false
 
-- debug:
+- name: Display Kata version
+  tags: kata
+  debug:
     msg: "Kata shim installed: {{ kata_version_out.stdout }}"
 
 - name: Configure Kata runtime in containerd
+  tags: kata
   blockinfile:
     path: /etc/containerd/config.toml
     marker: "# {mark} ANSIBLE MANAGED BLOCK KATA"
     block: |
       [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.kata]
         runtime_type = "io.containerd.kata.v2"
+        pod_annotations = ["io.katacontainers.*"]
+        privileged_without_host_devices = true
+
+      [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.kata.options]
+        BinaryName = "/opt/kata/bin/containerd-shim-kata-v2"
 
 - name: Restart containerd after Kata integration
+  tags: kata
   systemd:
     name: containerd
     state: restarted
