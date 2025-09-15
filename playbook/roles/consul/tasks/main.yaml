@@ -1,0 +1,177 @@
+---
+- name: Install prerequisites for Consul
+  tags: consul
+  apt:
+    name:
+      - unzip
+      - curl
+      - dnsutils
+    state: present
+    update_cache: yes
+
+- name: Download Consul
+  tags: consul
+  get_url:
+    url: "https://releases.hashicorp.com/consul/{{ consul_version }}/consul_{{ consul_version }}_linux_amd64.zip"
+    dest: "/tmp/consul.zip"
+    mode: "0644"
+
+- name: Unpack Consul
+  tags: consul
+  unarchive:
+    src: "/tmp/consul.zip"
+    dest: "/usr/local/bin"
+    remote_src: yes
+    mode: "0755"
+
+- name: Verify Consul installation
+  tags: consul
+  command: consul version
+  register: consul_version_out
+  changed_when: false
+
+- name: Display Consul version
+  tags: consul
+  debug:
+    msg: "Consul installed: {{ consul_version_out.stdout }}"
+
+- name: Create consul user
+  tags: consul
+  user:
+    name: consul
+    system: yes
+    shell: /bin/false
+    home: /opt/consul
+    create_home: no
+
+- name: Create Consul directories
+  tags: consul
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: consul
+    group: consul
+    mode: "0755"
+  loop:
+    - /etc/consul.d
+    - /opt/consul
+    - /opt/consul/data
+
+- name: Generate Consul encryption key
+  tags: consul
+  shell: consul keygen
+  register: consul_encrypt_key
+  changed_when: false
+
+- name: Create Consul configuration
+  tags: consul
+  copy:
+    dest: /etc/consul.d/consul.hcl
+    owner: consul
+    group: consul
+    mode: "0640"
+    content: |
+      datacenter = "dc1"
+      data_dir = "/opt/consul/data"
+      log_level = "INFO"
+      node_name = "{{ inventory_hostname }}"
+      bind_addr = "{{ ansible_default_ipv4.address }}"
+      client_addr = "0.0.0.0"
+      retry_join = ["{{ ansible_default_ipv4.address }}"]
+      server = true
+      bootstrap_expect = 1
+
+      # Enable service mesh
+      connect {
+        enabled = true
+      }
+
+      # Configure built-in proxy for development
+      ports {
+        grpc = 8502
+        grpc_tls = 8503
+      }
+
+      # Security
+      encrypt = "{{ consul_encrypt_key.stdout }}"
+
+      # ACL configuration (basic setup)
+      acl = {
+        enabled = true
+        default_policy = "allow"
+        enable_token_persistence = true
+      }
+
+      # UI configuration
+      ui_config {
+        enabled = true
+      }
+
+      # Performance
+      performance {
+        raft_multiplier = 1
+      }
+
+- name: Create Consul systemd service
+  tags: consul
+  copy:
+    dest: /etc/systemd/system/consul.service
+    content: |
+      [Unit]
+      Description=Consul
+      Documentation=https://www.consul.io/
+      Requires=network-online.target
+      After=network-online.target
+      ConditionFileNotEmpty=/etc/consul.d/consul.hcl
+
+      [Service]
+      Type=notify
+      User=consul
+      Group=consul
+      ExecStart=/usr/local/bin/consul agent -config-dir=/etc/consul.d/
+      ExecReload=/bin/kill -HUP $MAINPID
+      KillMode=process
+      Restart=on-failure
+      LimitNOFILE=65536
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Reload systemd daemon for Consul
+  tags: consul
+  systemd:
+    daemon_reload: yes
+
+- name: Enable and start Consul
+  tags: consul
+  systemd:
+    name: consul
+    state: restarted
+    enabled: yes
+
+- name: Wait for Consul to be ready
+  tags: consul
+  uri:
+    url: "http://{{ ansible_default_ipv4.address }}:8500/v1/status/leader"
+    method: GET
+  register: consul_leader_check
+  until: consul_leader_check.status == 200
+  retries: 30
+  delay: 5
+
+- name: Display Consul status
+  tags: consul
+  debug:
+    msg: |
+      Consul service mesh deployed successfully!
+
+      Access Points:
+      - Consul UI: http://{{ ansible_default_ipv4.address }}:8500
+      - Consul API: http://{{ ansible_default_ipv4.address }}:8500/v1/
+      - Connect gRPC: {{ ansible_default_ipv4.address }}:8502
+
+      Service Mesh Features:
+      - Automatic mTLS between services
+      - Service discovery and health checking
+      - Traffic management and load balancing
+      - Security policies and intentions
