@@ -5,6 +5,7 @@
     name:
       - unzip
       - curl
+      - wget
     state: present
     update_cache: yes
 
@@ -30,6 +31,124 @@
     dest: "/usr/local/bin/containerd-driver"
     mode: "0755"
 
+- name: Create CNI bin directory
+  tags: nomad
+  file:
+    path: /opt/cni/bin
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create CNI config directory
+  tags: nomad
+  file:
+    path: /opt/cni/config
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download CNI plugins
+  tags: nomad
+  get_url:
+    #https://github.com/containernetworking/plugins/releases/download/${CNI_PLUGIN_VERSION}/cni-plugins-linux-${ARCH_CNI}-${CNI_PLUGIN_VERSION}".tgz
+    url: "https://github.com/containernetworking/plugins/releases/download/v{{ cni_version }}/cni-plugins-linux-amd64-v{{ cni_version }}.tgz"
+    dest: "/tmp/cni-plugins.tgz"
+    mode: "0644"
+
+- name: Extract CNI plugins
+  tags: nomad
+  unarchive:
+    src: "/tmp/cni-plugins.tgz"
+    dest: "/opt/cni/bin"
+    remote_src: yes
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create CNI bridge network configuration
+  tags: nomad
+  copy:
+    dest: /opt/cni/config/nomad-bridge.conflist
+    content: |
+      {
+        "cniVersion": "0.4.0",
+        "name": "nomad",
+        "plugins": [
+          {
+            "type": "bridge",
+            "bridge": "nomad0",
+            "ipMasq": true,
+            "isGateway": true,
+            "forceAddress": false,
+            "ipam": {
+              "type": "host-local",
+              "ranges": [
+                [
+                  {
+                    "subnet": "172.26.64.0/20"
+                  }
+                ]
+              ],
+              "routes": [
+                { "dst": "0.0.0.0/0" }
+              ]
+            }
+          },
+          {
+            "type": "firewall"
+          },
+          {
+            "type": "portmap",
+            "capabilities": {
+              "portMappings": true
+            }
+          }
+        ]
+      }
+    mode: "0644"
+
+- name: Load bridge netfilter module
+  tags: nomad
+  modprobe:
+    name: br_netfilter
+    state: present
+
+- name: Make bridge module persistent
+  tags: nomad
+  lineinfile:
+    path: /etc/modules-load.d/nomad.conf
+    line: br_netfilter
+    create: yes
+    mode: "0644"
+
+- name: Configure sysctl for bridge networking
+  tags: nomad
+  sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: yes
+  loop:
+    - { name: "net.bridge.bridge-nf-call-arptables", value: "1" }
+    - { name: "net.bridge.bridge-nf-call-ip6tables", value: "1" }
+    - { name: "net.bridge.bridge-nf-call-iptables", value: "1" }
+
+- name: Load bridge netfilter module
+  tags: nomad
+  modprobe:
+    name: br_netfilter
+    state: present
+
+- name: Make bridge module persistent
+  tags: nomad
+  lineinfile:
+    path: /etc/modules-load.d/nomad.conf
+    line: br_netfilter
+    create: yes
+    mode: "0644"
+
 - name: Verify Nomad
   tags: nomad
   command: nomad version
@@ -42,11 +161,11 @@
     path: /etc/nomad.d
     state: directory
 
-- name: Remove old Nomad config files
-  tags: nomad
-  file:
-    path: /etc/nomad.d/client.hcl
-    state: absent
+# - name: Remove old Nomad config files
+#   tags: nomad
+#   file:
+#     path: /etc/nomad.d/client.hcl
+#     state: absent
 
 - name: Create Nomad data directory
   tags: nomad
@@ -84,6 +203,15 @@
 
       client {
         enabled = true
+
+        # CNI configuration
+        cni_path = "/opt/cni/bin"
+        cni_config_dir = "/opt/cni/config"
+
+        # Bridge networking configuration
+        bridge_network_name = "nomad"
+        bridge_network_subnet = "172.26.64.0/20"
+
         options = {
           "driver.raw_exec.enable" = "1"
         }
@@ -132,3 +260,35 @@
     name: nomad
     state: restarted
     enabled: yes
+
+- name: Wait for Nomad to be ready
+  tags: nomad
+  wait_for:
+    port: 4646
+    host: localhost
+    timeout: 30
+
+- name: Verify CNI installation
+  tags: nomad
+  command: ls -la /opt/cni/bin/bridge
+  register: cni_verify
+  changed_when: false
+
+- name: Display CNI verification
+  tags: nomad
+  debug:
+    msg: "CNI bridge plugin installed: {{ cni_verify.stdout }}"
+
+- name: Check Nomad node status (wait a moment for registration)
+  tags: nomad
+  command: nomad node status
+  register: node_status
+  changed_when: false
+  retries: 3
+  delay: 10
+  until: node_status.rc == 0
+
+- name: Display node status
+  tags: nomad
+  debug:
+    msg: "{{ node_status.stdout_lines }}"
