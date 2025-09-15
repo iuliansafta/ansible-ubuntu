@@ -16,14 +16,6 @@
     mode: "0644"
   notify: restart traefik
 
-- name: Copy Traefik example app job
-  copy:
-    src: traefik-example-app.nomad
-    dest: /opt/nomad/jobs/traefik-example-app.nomad
-    owner: root
-    group: root
-    mode: "0644"
-
 - name: Wait for Nomad to be ready
   uri:
     url: "http://localhost:4646/v1/status/leader"
@@ -32,16 +24,6 @@
   until: nomad_leader_check.status == 200
   retries: 30
   delay: 5
-
-- name: Deploy Traefik system job
-  shell: |
-    nomad job run /opt/nomad/jobs/traefik-system.nomad
-  register: traefik_deploy
-  changed_when: "'Job registration successful' in traefik_deploy.stdout"
-  failed_when:
-    - traefik_deploy.rc != 0
-    - "'Job registration successful' not in traefik_deploy.stdout"
-    - "'Job not changed' not in traefik_deploy.stderr"
 
 - name: Wait for Traefik to be running
   uri:
@@ -61,11 +43,3 @@
       Access Points:
       - Traefik Dashboard: http://{{ ansible_default_ipv4.address }}:8080
       - Web Interface: http://{{ ansible_default_ipv4.address }}
-
-      Next Steps:
-      1. Deploy applications with Traefik labels
-      2. Configure DNS to point your domains to {{ ansible_default_ipv4.address }}
-      3. Enable SSL by uncommenting ACME configuration in job file
-
-      Example app deployment:
-      nomad job run /opt/nomad/jobs/traefik-example-app.nomad
