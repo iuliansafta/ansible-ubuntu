@@ -1,0 +1,3 @@
+export EUPARIS01_HOST=""
+export ANSIBLE_USER=""
+export ANSIBLE_SSH_KEY=""

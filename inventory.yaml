@@ -1,7 +1,7 @@
 europe_hosts:
   vars:
-    ansible_user: ubuntu
+    ansible_user: "{{ lookup('env', 'ANSIBLE_USER') | default('ubuntu') }}"
   hosts:
     euparis01:
-      ansible_host: 37.59.30.51
-      ansible_ssh_private_key_file: ~/.ssh/ovh-paris
+      ansible_host: "{{ lookup('env', 'EUPARIS01_HOST') }}"
+      ansible_ssh_private_key_file: "{{ lookup('env', 'ANSIBLE_SSH_KEY') | default('~/.ssh/ovh-paris') }}"

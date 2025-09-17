@@ -1,0 +1,8 @@
+# Environment variables
+.envrc
+
+# Ansible temporary files
+*.retry
+
+# Logs
+*.log
