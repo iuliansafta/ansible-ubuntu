@@ -20,6 +20,15 @@
     dest: /etc/containerd/config.toml
     content: "{{ containerd_config.stdout }}"
 
+- name: Update containerd CNI configuration directory
+  community.general.ini_file:
+    path: /etc/containerd/config.toml
+    section: 'plugins."io.containerd.grpc.v1.cri".cni'
+    option: conf_dir
+    value: "/opt/cni/config"
+    backup: yes
+  notify: restart containerd
+
 - name: Restart containerd
   systemd:
     name: containerd

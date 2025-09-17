@@ -52,7 +52,6 @@
 - name: Download CNI plugins
   tags: nomad
   get_url:
-    #https://github.com/containernetworking/plugins/releases/download/${CNI_PLUGIN_VERSION}/cni-plugins-linux-${ARCH_CNI}-${CNI_PLUGIN_VERSION}".tgz
     url: "https://github.com/containernetworking/plugins/releases/download/v{{ cni_version }}/cni-plugins-linux-amd64-v{{ cni_version }}.tgz"
     dest: "/tmp/cni-plugins.tgz"
     mode: "0644"
@@ -160,12 +159,6 @@
   file:
     path: /etc/nomad.d
     state: directory
-
-# - name: Remove old Nomad config files
-#   tags: nomad
-#   file:
-#     path: /etc/nomad.d/client.hcl
-#     state: absent
 
 - name: Create Nomad data directory
   tags: nomad
