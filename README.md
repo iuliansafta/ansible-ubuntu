@@ -54,7 +54,7 @@ The playbook installs and configures the following components on your server:
 
 2. **Configure your server details** in `.envrc`:
    ```bash
-   export EUPARIS01_HOST="your.server.ip"
+   export HOST_1="your.server.ip"
    export ANSIBLE_USER="ubuntu"
    export ANSIBLE_SSH_KEY="~/.ssh/your-key"
    ```
@@ -81,7 +81,7 @@ ansible all -i inventory.yaml -m ping
 ### Deploy a Test Container
 ```bash
 # Copy the example traefik app
-scp -i ~/.ssh/key ./example/traefik-app.hcl ubuntu@37.59.30.51:~/
+scp -i ~/.ssh/key ./example/traefik-app.hcl ubuntu@your.server.ip:~/
 
 # Connect to the server
 ssh -i ~/.ssh/key ubuntu@your.server.ip
