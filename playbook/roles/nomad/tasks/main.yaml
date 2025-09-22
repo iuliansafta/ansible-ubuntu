@@ -218,6 +218,15 @@
         }
       }
 
+      # Enable telemetry for Prometheus
+      telemetry {
+        collection_interval = "1s"
+        disable_hostname = true
+        prometheus_metrics = true
+        publish_allocation_metrics = true
+        publish_node_metrics = true
+      }
+
 - name: Create Nomad systemd service file
   tags: nomad
   copy:

@@ -4,6 +4,6 @@
     if nomad job status traefik >/dev/null 2>&1; then
       nomad job stop traefik
       sleep 5
-      nomad job run /opt/nomad/jobs/traefik-system.nomad
+      nomad job run /opt/nomad/jobs/traefik-system.hcl
     fi
   ignore_errors: true

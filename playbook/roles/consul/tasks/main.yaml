@@ -112,6 +112,12 @@
         raft_multiplier = 1
       }
 
+      # Enable telemetry for Prometheus
+      telemetry {
+        prometheus_retention_time = "60s"
+        disable_hostname = true
+      }
+
 - name: Create Consul systemd service
   tags: consul
   copy:

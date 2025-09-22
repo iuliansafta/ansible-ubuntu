@@ -1,0 +1,392 @@
+---
+- name: Install prerequisites for Grafana
+  tags: grafana
+  apt:
+    name:
+      - apt-transport-https
+      - software-properties-common
+      - wget
+    state: present
+    update_cache: yes
+
+- name: Add Grafana GPG key
+  tags: grafana
+  apt_key:
+    url: https://apt.grafana.com/gpg.key
+    state: present
+
+- name: Add Grafana repository
+  tags: grafana
+  apt_repository:
+    repo: "deb https://apt.grafana.com stable main"
+    state: present
+
+- name: Install Grafana
+  tags: grafana
+  apt:
+    name: grafana
+    state: present
+    update_cache: yes
+
+- name: Create Grafana directories
+  tags: grafana
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: grafana
+    group: grafana
+    mode: "0755"
+  loop:
+    - /etc/grafana/provisioning/datasources
+    - /etc/grafana/provisioning/dashboards
+    - /var/lib/grafana/dashboards
+
+- name: Configure Grafana datasource (Prometheus)
+  tags: grafana
+  copy:
+    dest: /etc/grafana/provisioning/datasources/prometheus.yml
+    owner: grafana
+    group: grafana
+    mode: "0644"
+    content: |
+      apiVersion: 1
+
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://localhost:9090
+          isDefault: true
+          editable: true
+
+- name: Configure Grafana dashboard provisioning
+  tags: grafana
+  copy:
+    dest: /etc/grafana/provisioning/dashboards/dashboards.yml
+    owner: grafana
+    group: grafana
+    mode: "0644"
+    content: |
+      apiVersion: 1
+
+      providers:
+        - name: 'default'
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: false
+          updateIntervalSeconds: 10
+          allowUiUpdates: true
+          options:
+            path: /var/lib/grafana/dashboards
+
+- name: Create Node Exporter dashboard
+  tags: grafana
+  copy:
+    dest: /var/lib/grafana/dashboards/node-exporter.json
+    owner: grafana
+    group: grafana
+    mode: "0644"
+    content: |
+      {
+        "dashboard": {
+          "id": null,
+          "title": "Node Exporter System Metrics",
+          "tags": ["prometheus", "node-exporter"],
+          "timezone": "browser",
+          "panels": [
+            {
+              "id": 1,
+              "title": "CPU Usage",
+              "type": "stat",
+              "targets": [
+                {
+                  "expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+                  "legendFormat": "CPU Usage %"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+            },
+            {
+              "id": 2,
+              "title": "Memory Usage",
+              "type": "stat",
+              "targets": [
+                {
+                  "expr": "((node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes) * 100",
+                  "legendFormat": "Memory Usage %"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+            },
+            {
+              "id": 3,
+              "title": "Disk Usage",
+              "type": "stat",
+              "targets": [
+                {
+                  "expr": "((node_filesystem_size_bytes{fstype!=\"tmpfs\"} - node_filesystem_avail_bytes{fstype!=\"tmpfs\"}) / node_filesystem_size_bytes{fstype!=\"tmpfs\"}) * 100",
+                  "legendFormat": "Disk Usage %"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+            },
+            {
+              "id": 4,
+              "title": "Network I/O",
+              "type": "graph",
+              "targets": [
+                {
+                  "expr": "rate(node_network_receive_bytes_total[5m])",
+                  "legendFormat": "Receive {{ '{{' }}device{{ '}}' }}"
+                },
+                {
+                  "expr": "rate(node_network_transmit_bytes_total[5m])",
+                  "legendFormat": "Transmit {{ '{{' }}device{{ '}}' }}"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+            }
+          ],
+          "time": {"from": "now-1h", "to": "now"},
+          "refresh": "5s"
+        }
+      }
+
+- name: Create Nomad dashboard
+  tags: grafana
+  copy:
+    dest: /var/lib/grafana/dashboards/nomad.json
+    owner: grafana
+    group: grafana
+    mode: "0644"
+    content: |
+      {
+        "dashboard": {
+          "id": null,
+          "title": "Nomad Cluster Metrics",
+          "tags": ["nomad", "orchestration"],
+          "timezone": "browser",
+          "panels": [
+            {
+              "id": 1,
+              "title": "Nomad Jobs",
+              "type": "stat",
+              "targets": [
+                {
+                  "expr": "nomad_nomad_job_summary_queued",
+                  "legendFormat": "Queued Jobs"
+                },
+                {
+                  "expr": "nomad_nomad_job_summary_running",
+                  "legendFormat": "Running Jobs"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+            },
+            {
+              "id": 2,
+              "title": "Allocation Status",
+              "type": "graph",
+              "targets": [
+                {
+                  "expr": "nomad_client_allocations_running",
+                  "legendFormat": "Running Allocations"
+                },
+                {
+                  "expr": "nomad_client_allocations_pending",
+                  "legendFormat": "Pending Allocations"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+            },
+            {
+              "id": 3,
+              "title": "Node Resources",
+              "type": "graph",
+              "targets": [
+                {
+                  "expr": "nomad_client_host_cpu_total",
+                  "legendFormat": "CPU Available"
+                },
+                {
+                  "expr": "nomad_client_allocated_cpu",
+                  "legendFormat": "CPU Allocated"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8}
+            }
+          ],
+          "time": {"from": "now-1h", "to": "now"},
+          "refresh": "5s"
+        }
+      }
+
+- name: Create Consul dashboard
+  tags: grafana
+  copy:
+    dest: /var/lib/grafana/dashboards/consul.json
+    owner: grafana
+    group: grafana
+    mode: "0644"
+    content: |
+      {
+        "dashboard": {
+          "id": null,
+          "title": "Consul Service Mesh",
+          "tags": ["consul", "service-mesh"],
+          "timezone": "browser",
+          "panels": [
+            {
+              "id": 1,
+              "title": "Services",
+              "type": "stat",
+              "targets": [
+                {
+                  "expr": "consul_catalog_services",
+                  "legendFormat": "Registered Services"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+            },
+            {
+              "id": 2,
+              "title": "Consul Raft State",
+              "type": "stat",
+              "targets": [
+                {
+                  "expr": "consul_raft_leader",
+                  "legendFormat": "Leader Status"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+            },
+            {
+              "id": 3,
+              "title": "Connect Proxies",
+              "type": "graph",
+              "targets": [
+                {
+                  "expr": "consul_connect_ca_roots",
+                  "legendFormat": "CA Roots"
+                }
+              ],
+              "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8}
+            }
+          ],
+          "time": {"from": "now-1h", "to": "now"},
+          "refresh": "5s"
+        }
+      }
+
+- name: Configure Grafana main settings
+  tags: grafana
+  lineinfile:
+    path: /etc/grafana/grafana.ini
+    regexp: "^;?{{ item.key }}"
+    line: "{{ item.key }} = {{ item.value }}"
+    backup: yes
+  loop:
+    - { key: "http_port", value: "3000" }
+    - { key: "domain", value: "{{ ansible_default_ipv4.address }}" }
+    - {
+        key: "root_url",
+        value: "http://{{ ansible_default_ipv4.address }}:3000",
+      }
+    - { key: "serve_from_sub_path", value: "false" }
+  notify: restart grafana
+
+- name: Enable and start Grafana
+  tags: grafana
+  systemd:
+    name: grafana-server
+    state: restarted
+    enabled: yes
+
+- name: Wait for Grafana to be ready
+  tags: grafana
+  wait_for:
+    port: 3000
+    host: localhost
+    timeout: 30
+
+- name: Create Nomad jobs directory
+  tags: grafana
+  file:
+    path: /opt/nomad/jobs
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create Grafana host volumes directories
+  tags: grafana
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: 472 # Grafana container user ID
+    group: 472
+    mode: "0755"
+  loop:
+    - /opt/grafana/data
+    - /opt/grafana/config
+
+- name: Copy Grafana configuration to volume
+  tags: grafana
+  shell: |
+    if [ -d /etc/grafana/provisioning ]; then
+      cp -r /etc/grafana/provisioning /opt/grafana/config/
+      chown -R 472:472 /opt/grafana/config/provisioning
+    fi
+    if [ -d /var/lib/grafana/dashboards ]; then
+      cp -r /var/lib/grafana/dashboards /opt/grafana/config/
+      chown -R 472:472 /opt/grafana/config/dashboards
+    fi
+  ignore_errors: true
+
+- name: Copy Grafana Nomad job
+  tags: grafana
+  copy:
+    src: grafana.nomad
+    dest: /opt/nomad/jobs/grafana.nomad
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Wait for Nomad to be ready
+  tags: grafana
+  uri:
+    url: "http://localhost:4646/v1/status/leader"
+    method: GET
+  register: nomad_leader_check
+  until: nomad_leader_check.status == 200
+  retries: 30
+  delay: 5
+
+- name: Deploy Grafana job to Nomad
+  tags: grafana
+  command: nomad job run /opt/nomad/jobs/grafana.nomad
+  register: grafana_job_result
+  changed_when: "'Job registration successful' in grafana_job_result.stdout"
+
+- name: Display Grafana status
+  tags: grafana
+  debug:
+    msg: |
+      Grafana dashboard deployed successfully!
+
+      Access Points:
+      - Grafana UI (Traefik): https://monitoring.iulian.cloud
+      - Grafana UI (Direct): http://{{ ansible_default_ipv4.address }}:3000
+      - Default login: admin/admin123
+
+      Pre-configured dashboards:
+      - Node Exporter (System metrics)
+      - Nomad Cluster metrics
+      - Consul Service Mesh metrics
+
+      Data source: Prometheus (http://localhost:9090)
+
+      Traefik routing configured for:
+      - Domain: monitoring.iulian.cloud
+      - SSL: Enabled via Cloudflare (iuliancloud resolver)

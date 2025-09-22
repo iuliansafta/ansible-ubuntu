@@ -9,8 +9,8 @@
 
 - name: Copy Traefik system job
   copy:
-    src: traefik-system.nomad
-    dest: /opt/nomad/jobs/traefik-system.nomad
+    src: traefik-system.hcl
+    dest: /opt/nomad/jobs/traefik-system.hcl
     owner: root
     group: root
     mode: "0644"

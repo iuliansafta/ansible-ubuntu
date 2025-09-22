@@ -10,6 +10,10 @@ job "traefik" {
 
     network {
       mode = "bridge"
+      // DNS configuration to fix ACME certificate issues
+      dns {
+        servers = ["1.1.1.1", "8.8.8.8"]
+      }
       port "http" {
         static = 80
         to = 80
@@ -21,6 +25,10 @@ job "traefik" {
       port "api" {
         static = 8080
         to = 8080
+      }
+      port "metrics" {
+        static = 8082
+        to = 8082
       }
     }
 
@@ -53,6 +61,10 @@ job "traefik" {
         ]
       }
 
+      env {
+        CF_DNS_API_TOKEN = "OISzWMw4koJyzev_laryWmLv_QWoJsvuRiiOjwvs"
+      }
+
       # Generate Traefik configuration dynamically
       template {
         data = <<EOH
@@ -68,6 +80,8 @@ entryPoints:
     address: ":80"
   websecure:
     address: ":443"
+  grpc:
+    address: ":50051"
 
 providers:
   nomad:
@@ -86,14 +100,21 @@ log:
 
 accessLog: {}
 
-# Uncomment for Let's Encrypt
-# certificatesResolvers:
-#   letsencrypt:
-#     acme:
-#       email: your-email@domain.com
-#       storage: /data/acme.json
-#       httpChallenge:
-#         entryPoint: web
+# Metrics for Prometheus
+metrics:
+  prometheus:
+    address: ":8082"
+    addEntryPointsLabels: true
+    addServicesLabels: true
+
+# Cloudflare ACME configuration
+certificatesResolvers:
+  iuliancloud:
+    acme:
+      email: iulian.safta@gmail.com
+      storage: acme.json
+      dnsChallenge:
+        provider: cloudflare
 
 # Uncomment for HTTP to HTTPS redirect
 # entryPoints:
@@ -108,10 +129,10 @@ EOH
         destination = "local/traefik.yml"
       }
 
-      # Resource limits
+      # Resource limits - increased for ACME operations
       resources {
-        cpu    = 500  # MHz
-        memory = 256  # MB
+        cpu    = 1000  # MHz
+        memory = 512   # MB
       }
 
       # Optional: Create ACME data directory for Let's Encrypt

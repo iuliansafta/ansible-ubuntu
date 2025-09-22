@@ -21,11 +21,10 @@
     content: "{{ containerd_config.stdout }}"
 
 - name: Update containerd CNI configuration directory
-  community.general.ini_file:
+  replace:
     path: /etc/containerd/config.toml
-    section: 'plugins."io.containerd.grpc.v1.cri".cni'
-    option: conf_dir
-    value: "/opt/cni/config"
+    regexp: 'conf_dir = "/etc/cni/net\.d"'
+    replace: 'conf_dir = "/opt/cni/config"'
     backup: yes
   notify: restart containerd
 

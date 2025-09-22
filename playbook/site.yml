@@ -1,5 +1,5 @@
 ---
-- name: Setup Nomad + Kata + Cloud Hypervisor + Consul service mesh stack
+- name: Setup Nomad + Kata + Cloud Hypervisor + Consul service mesh stack with monitoring
   hosts: euparis01
   become: true
   roles:
@@ -9,3 +9,5 @@
     - role: consul
     - role: nomad
     - role: traefik
+    - role: prometheus
+    - role: grafana
