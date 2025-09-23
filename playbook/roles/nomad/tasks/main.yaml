@@ -208,6 +208,39 @@
         options = {
           "driver.raw_exec.enable" = "1"
         }
+
+        # Host volumes for services
+        host_volume "grafana-config" {
+          path      = "/opt/grafana/config"
+          read_only = true
+        }
+
+        # Prometheus host volumes
+        host_volume "prometheus-config" {
+          path      = "/opt/prometheus/config"
+          read_only = true
+        }
+
+        host_volume "prometheus-data" {
+          path      = "/opt/prometheus/data"
+          read_only = false
+        }
+
+        # Node Exporter host volumes for system metrics
+        host_volume "host-proc" {
+          path      = "/proc"
+          read_only = true
+        }
+
+        host_volume "host-sys" {
+          path      = "/sys"
+          read_only = true
+        }
+
+        host_volume "host-root" {
+          path      = "/"
+          read_only = true
+        }
       }
 
       plugin "containerd-driver" {

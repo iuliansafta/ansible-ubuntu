@@ -50,10 +50,17 @@ job "grafana" {
         GF_SERVER_DOMAIN = "monitoring.iulian.cloud"
         GF_SERVER_ROOT_URL = "https://monitoring.iulian.cloud"
         GF_INSTALL_PLUGINS = ""
+        GF_PATHS_CONFIG = "/etc/grafana/grafana.ini"
+        GF_PATHS_PROVISIONING = "/etc/grafana/provisioning"
+        GF_PATHS_DATA = "/var/lib/grafana"
+        GF_PATHS_LOGS = "/var/log/grafana"
       }
 
-      # Grafana configuration via environment variables
-      # Data persistence handled by container
+      # Mount host volumes for configuration and dashboards
+      volume_mount {
+        volume      = "grafana-config"
+        destination = "/etc/grafana"
+      }
 
       # Resource limits
       resources {
@@ -62,6 +69,11 @@ job "grafana" {
       }
     }
 
-    # No persistent volumes - using container storage
+    # Host volume for configuration files
+    volume "grafana-config" {
+      type            = "host"
+      source          = "grafana-config"
+      read_only       = true
+    }
   }
 }
