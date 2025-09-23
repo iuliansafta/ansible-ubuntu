@@ -62,6 +62,12 @@ job "grafana" {
         destination = "/etc/grafana"
       }
 
+      # Mount data volume for persistence
+      volume_mount {
+        volume      = "grafana-data"
+        destination = "/var/lib/grafana"
+      }
+
       # Resource limits
       resources {
         cpu    = 500   # MHz
@@ -74,6 +80,13 @@ job "grafana" {
       type            = "host"
       source          = "grafana-config"
       read_only       = true
+    }
+
+    # Host volume for data persistence
+    volume "grafana-data" {
+      type            = "host"
+      source          = "grafana-data"
+      read_only       = false
     }
   }
 }

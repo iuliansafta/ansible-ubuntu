@@ -179,6 +179,15 @@
       log_level = "INFO"
       plugin_dir = "/usr/local/bin"
 
+      # Bind to all interfaces for HTTP API
+      bind_addr = "0.0.0.0"
+
+      ports {
+        http = 4646
+        rpc  = 4647
+        serf = 4648
+      }
+
       # Consul integration
       consul {
         address = "localhost:8500"
@@ -213,6 +222,11 @@
         host_volume "grafana-config" {
           path      = "/opt/grafana/config"
           read_only = true
+        }
+
+        host_volume "grafana-data" {
+          path      = "/opt/grafana/data"
+          read_only = false
         }
 
         # Prometheus host volumes

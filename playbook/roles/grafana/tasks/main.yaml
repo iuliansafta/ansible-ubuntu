@@ -20,6 +20,15 @@
     - /opt/grafana/data
     - /opt/grafana/config
 
+- name: Fix ownership of existing Grafana data files
+  tags: grafana
+  file:
+    path: /opt/grafana/data
+    owner: 472
+    group: 472
+    recurse: yes
+    state: directory
+
 - name: Copy Grafana template files to host
   tags: grafana
   copy:
@@ -65,6 +74,29 @@
   until: nomad_leader_check.status == 200
   retries: 30
   delay: 5
+
+- name: Verify dashboard files are deployed
+  tags: grafana
+  stat:
+    path: /opt/grafana/config/dashboards/{{ item }}
+  register: dashboard_files
+  loop:
+    - node-exporter.json
+    - nomad.json
+    - consul.json
+
+- name: Display dashboard file status
+  tags: grafana
+  debug:
+    msg: "Dashboard {{ item.item }} exists: {{ item.stat.exists }}"
+  loop: "{{ dashboard_files.results }}"
+
+- name: Clean up Grafana data directory to avoid duplicates
+  tags: grafana
+  file:
+    path: /opt/grafana/data/grafana.db
+    state: absent
+  when: ansible_run_tags is defined and 'grafana' in ansible_run_tags
 
 - name: Deploy Grafana job to Nomad
   tags: grafana

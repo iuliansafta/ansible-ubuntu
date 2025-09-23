@@ -1,5 +1,6 @@
 ---
 - name: Create Traefik job files directory
+  tags: traefik
   file:
     path: /opt/nomad/jobs
     state: directory
@@ -7,9 +8,10 @@
     group: root
     mode: "0755"
 
-- name: Copy Traefik system job
-  copy:
-    src: traefik-system.hcl
+- name: Generate Traefik system job
+  tags: traefik
+  template:
+    src: traefik-system.hcl.j2
     dest: /opt/nomad/jobs/traefik-system.hcl
     owner: root
     group: root
@@ -17,6 +19,7 @@
   notify: restart traefik
 
 - name: Wait for Nomad to be ready
+  tags: traefik
   uri:
     url: "http://localhost:4646/v1/status/leader"
     method: GET
@@ -26,6 +29,7 @@
   delay: 5
 
 - name: Wait for Traefik to be running
+  tags: traefik
   uri:
     url: "http://localhost:8080/ping"
     method: GET
@@ -36,6 +40,7 @@
   ignore_errors: true
 
 - name: Display Traefik deployment status
+  tags: traefik
   debug:
     msg: |
       Traefik deployment completed!

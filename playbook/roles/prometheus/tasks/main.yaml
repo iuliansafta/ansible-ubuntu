@@ -8,7 +8,7 @@
   loop:
     - prometheus
     - node_exporter
-  ignore_errors: yes
+  ignore_errors: true
 
 - name: Create Nomad jobs directory
   tags: prometheus
@@ -24,7 +24,7 @@
   file:
     path: "{{ item }}"
     state: directory
-    owner: 65534  # nobody user in container
+    owner: 65534
     group: 65534
     mode: "0755"
   loop:
@@ -55,10 +55,10 @@
     group: root
     mode: "0755"
 
-- name: Copy Prometheus configuration file
+- name: Generate Prometheus configuration file
   tags: prometheus
-  copy:
-    src: prometheus.yml
+  template:
+    src: prometheus.yml.j2
     dest: /opt/prometheus/config/prometheus.yml
     owner: 65534
     group: 65534

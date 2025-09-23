@@ -1,5 +1,6 @@
 ---
 - name: restart traefik
+  tags: traefik
   shell: |
     if nomad job status traefik >/dev/null 2>&1; then
       nomad job stop traefik

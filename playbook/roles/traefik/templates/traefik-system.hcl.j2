@@ -82,16 +82,18 @@ entryPoints:
     address: ":443"
   grpc:
     address: ":50051"
+  metrics:
+    address: ":8082"
 
 providers:
   nomad:
     endpoint:
-        address: "http://{{ env "NOMAD_IP_api" }}:4646"
+        address: "http://{{ ansible_default_ipv4.address }}:4646"
     exposedByDefault: false
 
   consulCatalog:
     endpoint:
-        address: "{{ env "NOMAD_IP_api" }}:8500"
+        address: "{{ ansible_default_ipv4.address }}:8500"
     exposedByDefault: false
 
 # Logging
@@ -103,9 +105,15 @@ accessLog: {}
 # Metrics for Prometheus
 metrics:
   prometheus:
-    address: ":8082"
     addEntryPointsLabels: true
     addServicesLabels: true
+    addRoutersLabels: true
+    entryPoint: metrics
+    buckets:
+      - 0.1
+      - 0.3
+      - 1.2
+      - 5.0
 
 # Cloudflare ACME configuration
 certificatesResolvers:
