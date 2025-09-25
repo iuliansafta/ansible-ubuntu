@@ -13,7 +13,7 @@
   file:
     path: "{{ item }}"
     state: directory
-    owner: 472 # Grafana container user ID
+    owner: 472
     group: 472
     mode: "0755"
   loop:
@@ -113,15 +113,3 @@
       Access Points:
       - Grafana UI (Traefik): https://monitoring.iulian.cloud
       - Grafana UI (Direct): http://{{ ansible_default_ipv4.address }}:3000
-      - Default login: admin/admin123
-
-      Pre-configured dashboards:
-      - Node Exporter (System metrics)
-      - Nomad Cluster metrics
-      - Consul Service Mesh metrics
-
-      Data source: Prometheus (http://localhost:9090)
-
-      Traefik routing configured for:
-      - Domain: monitoring.iulian.cloud
-      - SSL: Enabled via Cloudflare (iuliancloud resolver)

@@ -175,9 +175,3 @@
       - Consul UI: http://{{ ansible_default_ipv4.address }}:8500
       - Consul API: http://{{ ansible_default_ipv4.address }}:8500/v1/
       - Connect gRPC: {{ ansible_default_ipv4.address }}:8502
-
-      Service Mesh Features:
-      - Automatic mTLS between services
-      - Service discovery and health checking
-      - Traffic management and load balancing
-      - Security policies and intentions

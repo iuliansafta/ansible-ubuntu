@@ -65,10 +65,9 @@ job "traefik" {
         CF_DNS_API_TOKEN = "OISzWMw4koJyzev_laryWmLv_QWoJsvuRiiOjwvs"
       }
 
-      # Generate Traefik configuration dynamically
       template {
         data = <<EOH
-# Traefik static configuration
+# Traefik configuration
 api:
   dashboard: true
   insecure: true
@@ -124,7 +123,7 @@ certificatesResolvers:
       dnsChallenge:
         provider: cloudflare
 
-# Uncomment for HTTP to HTTPS redirect
+# HTTP to HTTPS redirect
 # entryPoints:
 #   web:
 #     address: ":80"
@@ -137,17 +136,10 @@ EOH
         destination = "local/traefik.yml"
       }
 
-      # Resource limits - increased for ACME operations
       resources {
         cpu    = 1000  # MHz
         memory = 512   # MB
       }
-
-      # Optional: Create ACME data directory for Let's Encrypt
-      # template {
-      #   data = ""
-      #   destination = "local/data/.gitkeep"
-      # }
     }
   }
 }
