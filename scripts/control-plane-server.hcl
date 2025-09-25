@@ -28,10 +28,11 @@ job "control-plane-server" {
       ]
 
       check {
-        type     = "tcp"   # or "grpc" if you have a gRPC health endpoint
-        port     = "grpc"
-        interval = "10s"
-        timeout  = "3s"
+        type          = "tcp"
+        port          = "grpc"
+        grpc_service  = "controlplane.ControlPlane"
+        interval      = "5s"
+        timeout       = "2s"
       }
     }
 
